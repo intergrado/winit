@@ -158,6 +158,9 @@ impl PointerHandler for WinitState {
                 | ref kind @ PointerEventKind::Release { button, serial, .. } => {
                     // Update the last button serial.
                     pointer.winit_data().inner.lock().unwrap().latest_button_serial = serial;
+                    if matches!(kind, PointerEventKind::Press { .. }) {
+                        window.latest_input = Some((pointer.winit_data().seat().clone(), serial));
+                    }
                     self.clipboard.pointer_input(
                         &seat.id(),
                         serial,

@@ -146,6 +146,9 @@ impl Dispatch<WlKeyboard, KeyboardData, WinitState> for WinitState {
                         serial,
                         crate::window::WindowId(window_id),
                     );
+                    if let Some(window) = state.windows.get_mut().get(&window_id) {
+                        window.lock().unwrap().latest_input = Some((data.seat.clone(), serial));
+                    }
                 }
                 let key = key + 8;
 

@@ -65,3 +65,52 @@ fn wayland_pixel_wheels_report_moved() {
         "axis events don't take their phase from the scroll source"
     );
 }
+
+/// The source without any whitespace, so a rustfmt change of layout doesn't fail a guard.
+fn squeezed(path: &str) -> String {
+    source(path).split_whitespace().collect()
+}
+
+#[test]
+fn wayland_activation_tokens_carry_the_input_serial() {
+    // KWin, Mutter and Hyprland check the serial of an xdg-activation token. KWin stores a token
+    // sent without `set_serial` with serial 0, then only marks the activated window as wanting
+    // attention: a browser opened from a link stays behind. The serial of the latest key press,
+    // button press or touch down on the window is set before `commit`. A button release is not
+    // recorded, since Mutter accepts only the press serial (rust-windowing/winit#4783).
+    let window = squeezed("linux/wayland/window/mod.rs");
+    let request = section(&window, "pubfnrequest_activation_token(", "Ok(serial)");
+    let set = request.find("set_serial(*serial,seat)").expect("the token gets no serial");
+    let commit = request.find(".commit()").expect("the token isn't committed");
+    assert!(set < commit, "the serial is set after `commit`");
+
+    let state = squeezed("linux/wayland/window/state.rs");
+    assert!(state.contains("publatest_input:Option<(WlSeat,u32)>,"), "no field for the input");
+
+    let pointer = squeezed("linux/wayland/seat/pointer/mod.rs");
+    assert!(
+        pointer.contains(
+            "ifmatches!(kind,PointerEventKind::Press{..}){window.latest_input=Some((pointer.\
+             winit_data().seat().clone(),serial));}"
+        ),
+        "a button press doesn't record its serial"
+    );
+    assert_eq!(pointer.matches("latest_input").count(), 1, "something else records a serial");
+
+    let keyboard = squeezed("linux/wayland/seat/keyboard/mod.rs");
+    let pressed =
+        section(&keyboard, "state:WEnum::Value(WlKeyState::Pressed),", "WlKeyState::Released");
+    assert!(
+        pressed.contains("latest_input=Some((data.seat.clone(),serial));"),
+        "a key press doesn't record its serial"
+    );
+    assert_eq!(keyboard.matches("latest_input").count(), 1, "something else records a serial");
+
+    let touch = squeezed("linux/wayland/seat/touch/mod.rs");
+    let down = section(&touch, "fndown(", "fnup(");
+    assert!(
+        down.contains("latest_input=Some((touch.seat().clone(),serial));"),
+        "a touch down doesn't record its serial"
+    );
+    assert_eq!(touch.matches("latest_input").count(), 1, "something else records a serial");
+}

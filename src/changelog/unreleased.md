@@ -47,3 +47,9 @@ changelog entry.
 - On Wayland, add `ActiveEventLoopExtWayland::clipboard` and `platform::wayland::Clipboard`, which
   read and write text on the clipboard through winit's data device, so toolkits don't need to bind
   a second one.
+
+### Fixed
+
+- On Wayland, set the serial of the window's latest key press, button press or touch down on the
+  token from `Window::request_activation_token`, so compositors that check it treat the request as
+  user-initiated.
